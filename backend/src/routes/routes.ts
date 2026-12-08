@@ -9,6 +9,7 @@ import profileRoutes from "./profileRoutes.js";
 import notificationsRoutes from "./notificationsRoutes.js";
 import searchRoutes from "./searchRoutes.js";
 import mobileAuthRoutes from "../mobile/routes/mobileAuthRoutes.js";
+import mobileLaporanRoutes from "../mobile/routes/mobileLaporanRoutes.js";
 
 const router = Router();
 
@@ -23,5 +24,6 @@ router.use("/search", searchRoutes);
 
 // API autentikasi untuk aplikasi mobile
 router.use("/mobile/auth", mobileAuthRoutes);
+router.use("/mobile/laporan", mobileLaporanRoutes);
 
 export default router;

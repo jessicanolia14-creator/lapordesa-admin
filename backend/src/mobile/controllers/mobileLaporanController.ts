@@ -12,6 +12,48 @@ import {
   mobileCategoryExists,
 } from "../models/mobileLaporanModel.js";
 
+export async function uploadMobileReportPhotoController(
+  req: AuthenticatedMobileRequest,
+  res: Response
+): Promise<void> {
+  const foto = req.body?.foto;
+  if (typeof foto !== "string") {
+    res.status(400).json({ success: false, message: "Foto wajib dikirim dalam format data URL." });
+    return;
+  }
+
+  try {
+    const uploadedPhoto = await uploadLaporanPhoto(foto);
+    res.status(201).json({
+      success: true,
+      message: "Foto berhasil diunggah.",
+      data: uploadedPhoto,
+    });
+  } catch (error) {
+    if (error instanceof CloudStorageError) {
+      res.status(error.statusCode).json({ success: false, message: error.message });
+      return;
+    }
+    console.error("Gagal mengunggah foto laporan:", error);
+    res.status(500).json({ success: false, message: "Gagal mengunggah foto." });
+  }
+}
+
+function isUploadedLaporanPhotoUrl(value: string): boolean {
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+  if (!cloudName) return false;
+
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" &&
+      url.hostname === "res.cloudinary.com" &&
+      url.pathname.startsWith(`/${cloudName}/image/upload/`) &&
+      url.pathname.includes("/lapordesa/laporan/");
+  } catch {
+    return false;
+  }
+}
+
 export async function listMobileCategories(
   _req: AuthenticatedMobileRequest,
   res: Response
@@ -122,13 +164,24 @@ export async function createMobileReportController(
       return;
     }
 
-    const uploadedPhoto = fotoDataUrl ? await uploadLaporanPhoto(fotoDataUrl) : null;
+    let photoUrl: string | null = null;
+    if (typeof fotoDataUrl === "string" && fotoDataUrl.length > 0) {
+      if (fotoDataUrl.startsWith("data:image/")) {
+        const uploadedPhoto = await uploadLaporanPhoto(fotoDataUrl);
+        photoUrl = uploadedPhoto.url;
+      } else if (isUploadedLaporanPhotoUrl(fotoDataUrl)) {
+        photoUrl = fotoDataUrl;
+      } else {
+        res.status(400).json({ success: false, message: "Foto harus berupa data URL yang valid atau URL foto Cloudinary milik aplikasi." });
+        return;
+      }
+    }
     const reportId = await createMobileReport(userId, {
       kategoriId,
       judul,
       deskripsi,
       alamatLokasi,
-      foto: uploadedPhoto?.url ?? null,
+      foto: photoUrl,
     });
 
     if (!reportId) {
