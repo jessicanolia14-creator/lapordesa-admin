@@ -9,6 +9,7 @@ export interface MobileReportInput {
   latitude: number | null;
   longitude: number | null;
   foto: string | null;
+  fotoTambahan?: string[];
 }
 
 interface WargaIdRow extends RowDataPacket {
@@ -32,6 +33,7 @@ interface MobileReportRow extends RowDataPacket {
 
 interface CategoryRow extends RowDataPacket {
   id: number;
+  kode: string;
   nama_kategori: string;
   deskripsi: string | null;
 }
@@ -45,7 +47,7 @@ interface HistoryRow extends RowDataPacket {
 
 export async function getMobileCategories(): Promise<CategoryRow[]> {
   const [rows] = await db.query<CategoryRow[]>(
-    `SELECT id, nama_kategori, deskripsi
+    `SELECT id, kode, nama_kategori, deskripsi
      FROM kategori_laporan
      ORDER BY nama_kategori ASC`
   );
@@ -60,6 +62,14 @@ export async function mobileCategoryExists(id: number): Promise<boolean> {
   );
 
   return rows.length > 0;
+}
+
+export async function getMobileCategoryIdByCode(code: string): Promise<number | null> {
+  const [rows] = await db.query<CategoryRow[]>(
+    "SELECT id, kode, nama_kategori, deskripsi FROM kategori_laporan WHERE kode = ? LIMIT 1",
+    [code]
+  );
+  return rows[0]?.id ?? null;
 }
 
 export async function createMobileReport(
@@ -96,6 +106,13 @@ export async function createMobileReport(
         input.foto,
       ]
     );
+
+    for (const url of input.fotoTambahan ?? []) {
+      await connection.execute<ResultSetHeader>(
+        `INSERT INTO laporan_foto (laporan_id, url_foto) VALUES (?, ?)`,
+        [result.insertId, url]
+      );
+    }
 
     await connection.execute<ResultSetHeader>(
       `INSERT INTO riwayat_status_laporan (laporan_id, status, catatan)
