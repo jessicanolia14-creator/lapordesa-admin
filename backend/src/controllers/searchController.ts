@@ -29,6 +29,8 @@ export async function searchAll(req: Request, res: Response) {
         l.judul,
         l.deskripsi,
         l.alamat_lokasi,
+        CAST(l.latitude AS DOUBLE) AS latitude,
+        CAST(l.longitude AS DOUBLE) AS longitude,
         l.foto,
         l.status,
         l.created_at,

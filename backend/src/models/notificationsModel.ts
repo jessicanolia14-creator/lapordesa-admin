@@ -22,6 +22,11 @@ interface CountRow extends RowDataPacket {
   unread_count: number;
 }
 
+interface ReportOwner extends RowDataPacket {
+  user_id: number | null;
+  judul: string;
+}
+
 export async function getAdminNotifications(userId: number) {
   const [admins] = await db.execute<AdminUser[]>(
     "SELECT id FROM users WHERE id = ? AND role = 'admin'",
@@ -95,4 +100,27 @@ export async function createNotificationForAdmins(
       [admin.id, laporanId, type, title, message]
     );
   }
+}
+
+export async function createNotificationForReportOwner(
+  laporanId: number,
+  title: string,
+  message: string
+): Promise<void> {
+  const [rows] = await db.execute<ReportOwner[]>(
+    `SELECT w.user_id, l.judul
+     FROM laporan AS l
+     INNER JOIN warga AS w ON w.id = l.warga_id
+     WHERE l.id = ?
+     LIMIT 1`,
+    [laporanId]
+  );
+  const owner = rows[0];
+  if (!owner?.user_id) return;
+
+  await db.execute<ResultSetHeader>(
+    `INSERT INTO notifications (user_id, laporan_id, type, title, message)
+     VALUES (?, ?, 'status_laporan', ?, ?)`,
+    [owner.user_id, laporanId, title, message]
+  );
 }

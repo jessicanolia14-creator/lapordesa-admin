@@ -171,6 +171,7 @@ res.status(200).json({
     nama: user.nama,
     no_telepon: user.no_telepon,
     alamat: user.alamat,
+    foto_profil: user.foto_profil,
     rt: user.rt,
     rw: user.rw,
     role: user.role,

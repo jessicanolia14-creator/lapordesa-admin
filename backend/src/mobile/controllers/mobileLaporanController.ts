@@ -9,6 +9,9 @@ import {
   getMobileReportById,
   getMobileReportHistory,
   getMobileReports,
+  listMobileReportHistory,
+  countMobileReportHistory,
+  getMobileReportHistorySummary,
   mobileCategoryExists,
 } from "../models/mobileLaporanModel.js";
 
@@ -92,6 +95,66 @@ export async function listMobileReports(
   }
 }
 
+export async function listMobileReportHistoryController(
+  req: AuthenticatedMobileRequest,
+  res: Response
+): Promise<void> {
+  const userId = req.mobileUser?.id;
+  if (!userId) {
+    res.status(401).json({ success: false, message: "Pengguna belum terautentikasi." });
+    return;
+  }
+
+  const pageRaw = req.query.page;
+  const limitRaw = req.query.limit;
+  const statusRaw = req.query.status;
+  const page = pageRaw === undefined ? 1 : typeof pageRaw === "string" ? Number(pageRaw) : Number.NaN;
+  const limit = limitRaw === undefined ? 10 : typeof limitRaw === "string" ? Number(limitRaw) : Number.NaN;
+  const allowedStatuses = ["Menunggu", "Diproses", "Selesai", "Ditolak"] as const;
+
+  if (!Number.isSafeInteger(page) || page < 1) {
+    res.status(400).json({ success: false, message: "Nomor halaman tidak valid." });
+    return;
+  }
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
+    res.status(400).json({ success: false, message: "Limit harus antara 1 sampai 50." });
+    return;
+  }
+  if (statusRaw !== undefined && (typeof statusRaw !== "string" || !allowedStatuses.includes(statusRaw as (typeof allowedStatuses)[number]))) {
+    res.status(400).json({ success: false, message: "Filter status laporan tidak valid." });
+    return;
+  }
+
+  const status = typeof statusRaw === "string" ? statusRaw : "";
+  const offset = (page - 1) * limit;
+  if (!Number.isSafeInteger(offset)) {
+    res.status(400).json({ success: false, message: "Nomor halaman terlalu besar." });
+    return;
+  }
+
+  try {
+    const [data, total, summary] = await Promise.all([
+      listMobileReportHistory(userId, limit, offset, status),
+      countMobileReportHistory(userId, status),
+      getMobileReportHistorySummary(userId),
+    ]);
+    res.status(200).json({
+      success: true,
+      data,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+      filters: { status },
+      summary,
+    });
+  } catch (error) {
+    console.error("Gagal mengambil riwayat laporan warga:", error);
+    res.status(500).json({ success: false, message: "Gagal mengambil riwayat laporan." });
+  }
+}
 export async function getMobileReportDetail(
   req: AuthenticatedMobileRequest,
   res: Response
@@ -139,6 +202,34 @@ export async function createMobileReportController(
     const judul = typeof req.body?.judul === "string" ? req.body.judul.trim() : "";
     const deskripsi = typeof req.body?.deskripsi === "string" ? req.body.deskripsi.trim() : "";
     const alamatLokasi = typeof req.body?.alamat_lokasi === "string" ? req.body.alamat_lokasi.trim() : "";
+    const rawLatitude = req.body?.latitude;
+    const rawLongitude = req.body?.longitude;
+    const hasLatitude = rawLatitude !== undefined && rawLatitude !== null && !(typeof rawLatitude === "string" && !rawLatitude.trim());
+    const hasLongitude = rawLongitude !== undefined && rawLongitude !== null && !(typeof rawLongitude === "string" && !rawLongitude.trim());
+    let latitude: number | null = null;
+    let longitude: number | null = null;
+
+    if (hasLatitude !== hasLongitude) {
+      res.status(400).json({ success: false, message: "Latitude dan longitude harus dikirim berpasangan." });
+      return;
+    }
+    if (hasLatitude && hasLongitude) {
+      const parsedLatitude = typeof rawLatitude === "number" ? rawLatitude : typeof rawLatitude === "string" ? Number(rawLatitude.trim()) : Number.NaN;
+      const parsedLongitude = typeof rawLongitude === "number" ? rawLongitude : typeof rawLongitude === "string" ? Number(rawLongitude.trim()) : Number.NaN;
+      if (
+        !Number.isFinite(parsedLatitude) ||
+        parsedLatitude < -90 ||
+        parsedLatitude > 90 ||
+        !Number.isFinite(parsedLongitude) ||
+        parsedLongitude < -180 ||
+        parsedLongitude > 180
+      ) {
+        res.status(400).json({ success: false, message: "Koordinat latitude atau longitude tidak valid." });
+        return;
+      }
+      latitude = parsedLatitude;
+      longitude = parsedLongitude;
+    }
     const kategoriId = req.body?.kategori_id == null || req.body.kategori_id === ""
       ? null
       : Number(req.body.kategori_id);
@@ -159,8 +250,8 @@ export async function createMobileReportController(
       res.status(400).json({ success: false, message: "Kategori laporan tidak ditemukan." });
       return;
     }
-    if (fotoDataUrl != null && typeof fotoDataUrl !== "string") {
-      res.status(400).json({ success: false, message: "Foto laporan tidak valid." });
+    if (typeof fotoDataUrl !== "string" || !fotoDataUrl.trim()) {
+      res.status(400).json({ success: false, message: "Foto laporan wajib diunggah." });
       return;
     }
 
@@ -181,6 +272,8 @@ export async function createMobileReportController(
       judul,
       deskripsi,
       alamatLokasi,
+      latitude,
+      longitude,
       foto: photoUrl,
     });
 

@@ -9,7 +9,7 @@ import {
   updateLaporanStatus,
 } from "../models/laporanModel.js";
 
-import { createNotificationForAdmins } from "../models/notificationsModel.js";
+import { createNotificationForAdmins, createNotificationForReportOwner } from "../models/notificationsModel.js";
 
 const STATUS_VALID = [
   "Menunggu",
@@ -260,6 +260,11 @@ export async function updateStatusLaporan(
         await createNotificationForAdmins(
           id,
           "status_laporan",
+          "Status laporan diperbarui",
+          `Status laporan "${laporanSebelumnya?.judul || `#${id}`}" berubah dari ${hasilUpdate.previousStatus} menjadi ${hasilUpdate.currentStatus}.`
+        );
+        await createNotificationForReportOwner(
+          id,
           "Status laporan diperbarui",
           `Status laporan "${laporanSebelumnya?.judul || `#${id}`}" berubah dari ${hasilUpdate.previousStatus} menjadi ${hasilUpdate.currentStatus}.`
         );

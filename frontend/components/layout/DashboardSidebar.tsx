@@ -6,6 +6,7 @@ const items = [
   { href: "/dashboard", label: "Dashboard", Icon: HomeIcon },
   { href: "/laporan", label: "Data Laporan", Icon: DocumentIcon },
   { href: "/warga", label: "Data Warga", Icon: PeopleIcon },
+  { href: "/bantuan", label: "Bantuan", Icon: DocumentIcon },
   { href: "/pengaturan", label: "Pengaturan", Icon: SettingsIcon },
 ];
 export default function DashboardSidebar() {

@@ -1,6 +1,6 @@
 
 import db from "../../config/db.js";
-import type { ResultSetHeader } from "mysql2";
+import type { RowDataPacket } from "mysql2";
 
 export interface UpdateMobileProfileData {
   nama: string;
@@ -18,43 +18,33 @@ export async function updateMobileProfile(
   try {
     await connection.beginTransaction();
 
-    // Pastikan pengguna yang diperbarui adalah warga.
-    const [userResult] =
-      await connection.execute<ResultSetHeader>(
-        `UPDATE users
-         SET nama = ?, no_telepon = ?, alamat = ?
-         WHERE id = ? AND role = 'warga'`,
-        [
-          data.nama,
-          data.no_telepon,
-          data.alamat,
-          userId,
-        ]
-      );
+    // Validasi relasi akun dan warga secara terkunci sebelum menyimpan.
+    const [profileRows] = await connection.execute<RowDataPacket[]>(
+      `SELECT u.id, w.id AS warga_id
+       FROM users AS u
+       INNER JOIN warga AS w ON w.user_id = u.id
+       WHERE u.id = ? AND u.role = 'warga'
+       FOR UPDATE`,
+      [userId]
+    );
 
-    if (userResult.affectedRows !== 1) {
-      throw new Error("Akun warga tidak ditemukan.");
-    }
-
-    // Perbarui data pada tabel warga.
-    const [wargaResult] =
-      await connection.execute<ResultSetHeader>(
-        `UPDATE warga
-         SET nama = ?, no_telepon = ?, alamat = ?, rt = ?
-         WHERE user_id = ?`,
-        [
-          data.nama,
-          data.no_telepon,
-          data.alamat,
-          data.rt,
-          userId,
-        ]
-      );
-
-    if (wargaResult.affectedRows !== 1) {
+    if (profileRows.length !== 1) {
       throw new Error("Data profil warga tidak ditemukan.");
     }
 
+    await connection.execute(
+      `UPDATE users
+       SET nama = ?, no_telepon = ?, alamat = ?
+       WHERE id = ? AND role = 'warga'`,
+      [data.nama, data.no_telepon, data.alamat, userId]
+    );
+
+    await connection.execute(
+      `UPDATE warga
+       SET nama = ?, no_telepon = ?, alamat = ?, rt = ?
+       WHERE user_id = ?`,
+      [data.nama, data.no_telepon, data.alamat, data.rt, userId]
+    );
     await connection.commit();
   } catch (error) {
     await connection.rollback();

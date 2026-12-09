@@ -6,6 +6,8 @@ export interface MobileReportInput {
   judul: string;
   deskripsi: string;
   alamatLokasi: string;
+  latitude: number | null;
+  longitude: number | null;
   foto: string | null;
 }
 
@@ -19,6 +21,8 @@ interface MobileReportRow extends RowDataPacket {
   judul: string;
   deskripsi: string;
   alamat_lokasi: string;
+  latitude: number | null;
+  longitude: number | null;
   foto: string | null;
   status: string;
   created_at: Date;
@@ -79,14 +83,16 @@ export async function createMobileReport(
 
     const [result] = await connection.execute<ResultSetHeader>(
       `INSERT INTO laporan
-       (warga_id, kategori_id, judul, deskripsi, alamat_lokasi, foto, status)
-       VALUES (?, ?, ?, ?, ?, ?, 'Menunggu')`,
+       (warga_id, kategori_id, judul, deskripsi, alamat_lokasi, latitude, longitude, foto, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Menunggu')`,
       [
         wargaRows[0].id,
         input.kategoriId,
         input.judul,
         input.deskripsi,
         input.alamatLokasi,
+        input.latitude,
+        input.longitude,
         input.foto,
       ]
     );
@@ -115,6 +121,8 @@ export async function getMobileReports(userId: number): Promise<MobileReportRow[
        l.judul,
        l.deskripsi,
        l.alamat_lokasi,
+       CAST(l.latitude AS DOUBLE) AS latitude,
+       CAST(l.longitude AS DOUBLE) AS longitude,
        l.foto,
        l.status,
        l.created_at,
@@ -142,6 +150,8 @@ export async function getMobileReportById(
        l.judul,
        l.deskripsi,
        l.alamat_lokasi,
+       CAST(l.latitude AS DOUBLE) AS latitude,
+       CAST(l.longitude AS DOUBLE) AS longitude,
        l.foto,
        l.status,
        l.created_at,
@@ -173,4 +183,102 @@ export async function getMobileReportHistory(
   );
 
   return rows;
+}
+
+export interface MobileReportHistorySummary {
+  total: number;
+  menunggu: number;
+  diproses: number;
+  selesai: number;
+  ditolak: number;
+}
+
+export async function listMobileReportHistory(
+  userId: number,
+  limit: number,
+  offset: number,
+  status = ""
+): Promise<MobileReportRow[]> {
+  const conditions = ["w.user_id = ?"];
+  const params: (number | string)[] = [userId];
+
+  if (status) {
+    conditions.push("l.status = ?");
+    params.push(status);
+  }
+
+  params.push(limit, offset);
+  const [rows] = await db.query<MobileReportRow[]>(
+    `SELECT
+       l.id,
+       l.kategori_id,
+       l.judul,
+       l.deskripsi,
+       l.alamat_lokasi,
+       CAST(l.latitude AS DOUBLE) AS latitude,
+       CAST(l.longitude AS DOUBLE) AS longitude,
+       l.foto,
+       l.status,
+       l.created_at,
+       l.updated_at,
+       k.nama_kategori
+     FROM laporan AS l
+     INNER JOIN warga AS w ON w.id = l.warga_id
+     LEFT JOIN kategori_laporan AS k ON k.id = l.kategori_id
+     WHERE ${conditions.join(" AND ")}
+     ORDER BY l.created_at DESC, l.id DESC
+     LIMIT ? OFFSET ?`,
+    params
+  );
+
+  return rows;
+}
+
+export async function countMobileReportHistory(
+  userId: number,
+  status = ""
+): Promise<number> {
+  const conditions = ["w.user_id = ?"];
+  const params: (number | string)[] = [userId];
+
+  if (status) {
+    conditions.push("l.status = ?");
+    params.push(status);
+  }
+
+  const [rows] = await db.query<RowDataPacket[]>(
+    `SELECT COUNT(*) AS total
+     FROM laporan AS l
+     INNER JOIN warga AS w ON w.id = l.warga_id
+     WHERE ${conditions.join(" AND ")}`,
+    params
+  );
+
+  return Number(rows[0]?.total ?? 0);
+}
+
+export async function getMobileReportHistorySummary(
+  userId: number
+): Promise<MobileReportHistorySummary> {
+  const [rows] = await db.query<RowDataPacket[]>(
+    `SELECT
+       COUNT(*) AS total,
+       COALESCE(SUM(l.status = 'Menunggu'), 0) AS menunggu,
+       COALESCE(SUM(l.status = 'Diproses'), 0) AS diproses,
+       COALESCE(SUM(l.status = 'Selesai'), 0) AS selesai,
+       COALESCE(SUM(l.status = 'Ditolak'), 0) AS ditolak
+     FROM laporan AS l
+     INNER JOIN warga AS w ON w.id = l.warga_id
+     WHERE w.user_id = ?`,
+    [userId]
+  );
+
+  const summary = rows[0];
+  return {
+    total: Number(summary?.total ?? 0),
+    menunggu: Number(summary?.menunggu ?? 0),
+    diproses: Number(summary?.diproses ?? 0),
+    selesai: Number(summary?.selesai ?? 0),
+    ditolak: Number(summary?.ditolak ?? 0),
+  };
 }

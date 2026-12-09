@@ -15,6 +15,8 @@ export interface Laporan extends RowDataPacket {
   judul: string;
   deskripsi: string;
   alamat_lokasi: string;
+  latitude: number | null;
+  longitude: number | null;
   foto: string | null;
   status: StatusLaporanDB;
   created_at: Date;
@@ -41,6 +43,8 @@ export async function getAllLaporan(): Promise<Laporan[]> {
       l.judul,
       l.deskripsi,
       l.alamat_lokasi,
+      CAST(l.latitude AS DOUBLE) AS latitude,
+      CAST(l.longitude AS DOUBLE) AS longitude,
       l.foto,
       l.status,
       l.created_at,
@@ -111,6 +115,8 @@ export async function getLaporanPaginated(
       l.judul,
       l.deskripsi,
       l.alamat_lokasi,
+      CAST(l.latitude AS DOUBLE) AS latitude,
+      CAST(l.longitude AS DOUBLE) AS longitude,
       l.foto,
       l.status,
       l.created_at,
@@ -192,6 +198,8 @@ export async function getLaporanById(
       l.judul,
       l.deskripsi,
       l.alamat_lokasi,
+      CAST(l.latitude AS DOUBLE) AS latitude,
+      CAST(l.longitude AS DOUBLE) AS longitude,
       l.foto,
       l.status,
       l.created_at,

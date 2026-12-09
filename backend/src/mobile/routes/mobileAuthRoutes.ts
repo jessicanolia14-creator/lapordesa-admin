@@ -5,28 +5,19 @@ import {
   registerMobile,
   loginMobile,
 } from "../controllers/mobileAuthController.js";
-
 import {
+  getMobileProfileController,
   updateMobileProfileController,
+  updateMobileProfilePhotoController,
 } from "../controllers/mobileProfileController.js";
-
-import {
-  requireMobileAuth,
-} from "../middleware/mobileAuthMiddleware.js";
-
-import type {
-  AuthenticatedMobileRequest,
-} from "../middleware/mobileAuthMiddleware.js";
+import { requireMobileAuth } from "../middleware/mobileAuthMiddleware.js";
+import type { AuthenticatedMobileRequest } from "../middleware/mobileAuthMiddleware.js";
 
 const router = Router();
 
-// Registrasi warga
 router.post("/register", registerMobile);
-
-// Login warga
 router.post("/login", loginMobile);
 
-// Mengecek token JWT pengguna
 router.get(
   "/me",
   requireMobileAuth,
@@ -42,11 +33,8 @@ router.get(
   }
 );
 
-// Memperbarui profil warga yang sedang login
-router.put(
-  "/profile",
-  requireMobileAuth,
-  updateMobileProfileController
-);
+router.get("/profile", requireMobileAuth, getMobileProfileController);
+router.put("/profile", requireMobileAuth, updateMobileProfileController);
+router.post("/profile/photo", requireMobileAuth, updateMobileProfilePhotoController);
 
 export default router;

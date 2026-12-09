@@ -15,6 +15,8 @@ interface RecentReportRow extends RowDataPacket {
   id: number;
   judul: string;
   alamat_lokasi: string;
+  latitude: number | null;
+  longitude: number | null;
   status: string;
   foto: string | null;
   created_at: Date;
@@ -85,6 +87,8 @@ const dashboardController = async (
           l.id,
           l.judul,
           l.alamat_lokasi,
+          CAST(l.latitude AS DOUBLE) AS latitude,
+          CAST(l.longitude AS DOUBLE) AS longitude,
           l.status,
           l.foto,
           l.created_at,

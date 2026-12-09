@@ -35,6 +35,40 @@ CREATE TABLE `kategori_laporan` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
+-- FAQ dan kontak pusat bantuan
+-- --------------------------------------------------------
+
+CREATE TABLE `bantuan_faq` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `pertanyaan` varchar(255) NOT NULL,
+  `jawaban` text NOT NULL,
+  `urutan` int(11) NOT NULL DEFAULT 0,
+  `aktif` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_bantuan_faq_aktif_urutan` (`aktif`, `urutan`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `bantuan_kontak` (
+  `id` tinyint(3) unsigned NOT NULL,
+  `whatsapp_url` varchar(500) DEFAULT NULL,
+  `telepon` varchar(50) DEFAULT NULL,
+  `email` varchar(254) DEFAULT NULL,
+  `jam_operasional` varchar(200) DEFAULT NULL,
+  `dikonfigurasi` tinyint(1) NOT NULL DEFAULT 0,
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `bantuan_kontak` (`id`) VALUES (1);
+INSERT INTO `bantuan_faq` (`pertanyaan`, `jawaban`, `urutan`, `aktif`) VALUES
+  ('Bagaimana cara membuat laporan?', 'Masuk ke aplikasi, buka menu Lapor, lengkapi informasi kejadian, sertakan foto, lalu kirim laporan.', 1, 1),
+  ('Bagaimana cara melihat status laporan?', 'Buka menu Riwayat untuk melihat status dan perkembangan laporan yang telah dikirim.', 2, 1),
+  ('Apakah laporan bisa dilengkapi foto?', 'Ya. Foto membantu petugas memahami kondisi yang dilaporkan. Pastikan foto sesuai dengan laporan.', 3, 1),
+  ('Bagaimana cara menghubungi petugas?', 'Gunakan saluran kontak yang tersedia di halaman Bantuan aplikasi.', 4, 1);
+
+-- --------------------------------------------------------
 
 --
 -- Struktur dari tabel `laporan`
@@ -47,6 +81,8 @@ CREATE TABLE `laporan` (
   `judul` varchar(200) NOT NULL,
   `deskripsi` text NOT NULL,
   `alamat_lokasi` text NOT NULL,
+  `latitude` decimal(10,7) DEFAULT NULL,
+  `longitude` decimal(11,7) DEFAULT NULL,
   `foto` varchar(255) DEFAULT NULL,
   `status` enum('Menunggu','Diproses','Selesai','Ditolak') NOT NULL DEFAULT 'Menunggu',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
@@ -94,12 +130,14 @@ CREATE TABLE `riwayat_status_laporan` (
 CREATE TABLE `users` (
   `id` int(11) NOT NULL,
   `nama` varchar(100) NOT NULL,
-  `email` varchar(100) NOT NULL,
+  `email` varchar(100) DEFAULT NULL,
   `password` varchar(255) NOT NULL,
   `role` enum('admin','warga') NOT NULL DEFAULT 'warga',
   `jabatan` varchar(100) DEFAULT NULL,
   `no_telepon` varchar(30) DEFAULT NULL,
   `alamat` text DEFAULT NULL,
+  `foto_profil` text DEFAULT NULL,
+  `foto_profil_public_id` varchar(255) DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -116,6 +154,8 @@ CREATE TABLE `warga` (
   `nama` varchar(100) NOT NULL,
   `alamat` text DEFAULT NULL,
   `no_telepon` varchar(20) DEFAULT NULL,
+  `rt` varchar(10) DEFAULT NULL,
+  `rw` varchar(10) DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
